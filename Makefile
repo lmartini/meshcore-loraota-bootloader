@@ -40,8 +40,18 @@ else
   LD_FILE = linker/$(MCU_SUB_VARIANT).ld
 endif
 
-GIT_VERSION := $(shell git describe --dirty --always --tags)
-GIT_SUBMODULE_VERSIONS := $(shell git submodule status | cut -d" " -f3,4 | paste -s -d" " -)
+ifeq ($(LORA_OTA),1)
+  ifeq ($(DEBUG),1)
+    $(error LORA_OTA requires the production memory map; use SWD with DEBUG=0)
+  endif
+  LD_FILE = linker/nrf52840_lora.ld
+endif
+
+# Explicit release identity; never depend on the name/position of an upstream tag.
+LORA_OTA_VERSION ?= LP-1.6
+GIT_VERSION ?= 0.9.2-OTAFIX2.3-BP1.4-$(LORA_OTA_VERSION)
+# Dependencies are vendored in the publication tree; avoid huge version strings.
+GIT_SUBMODULE_VERSIONS ?=
 
 # compiled file name
 OUT_NAME = $(BOARD)_bootloader-$(GIT_VERSION)
@@ -201,6 +211,21 @@ C_SRC += \
 
 endif
 
+# LoRa targets optionally retain BLE DFU alongside USB and LoRa.
+ifeq ($(LORA_OTA),1)
+# Keep the SVC fallback: USB probes SoftDevice state before SD initialization.
+# Removing this handler leaves the startup weak SVC_Handler infinite loop.
+# BLE DFU transport/services are included when LORA_OTA_BLE=1.
+ifeq ($(LORA_OTA_BLE),1)
+CFLAGS += -DLORA_OTA_BLE
+else
+C_SRC := $(filter-out $(SDK11_PATH)/libraries/bootloader_dfu/dfu_transport_ble.c $(SDK11_PATH)/ble/ble_services/ble_dfu/ble_dfu.c $(SDK11_PATH)/ble/ble_services/ble_dis/ble_dis.c,$(C_SRC))
+endif
+C_SRC += src/lora_ota/boot.c src/lora_ota/receiver.c src/lora_ota/radio.c
+C_SRC += src/lora_ota/vendor/sx126x/sx126x.c src/lora_ota/vendor/sha256/sha256.c
+IPATH += src/lora_ota src/lora_ota/vendor/sx126x src/lora_ota/vendor/sha256
+endif
+
 #------------------------------------------------------------------------------
 # Assembly Files
 #------------------------------------------------------------------------------
@@ -301,6 +326,10 @@ CFLAGS += -fno-ipa-modref
 endif
 
 # Defined Symbol (MACROS)
+ifeq ($(LORA_OTA_BLE),1)
+CFLAGS += -flto
+endif
+
 CFLAGS += -D__HEAP_SIZE=0
 CFLAGS += -DCONFIG_GPIO_AS_PINRESET
 

@@ -31,6 +31,9 @@
 #include "app_timer.h"
 
 #include "boards.h"
+#ifdef LORA_OTA
+#include "lora_ota/boot.h"
+#endif
 
 #ifdef NRF_USBD
 #include "tusb.h"
@@ -147,6 +150,9 @@ static void wait_for_events(void)
 
 bool bootloader_app_is_valid(void)
 {
+#ifdef LORA_OTA
+    if (!lota_app_committed()) return false;
+#endif
   bool success = false;
   uint32_t const app_addr = DFU_BANK_0_REGION_START;
 
@@ -274,10 +280,12 @@ void bootloader_dfu_update_process(dfu_update_status_t update_status)
   {
     // Timeout has occurred. Close the connection with the DFU Controller.
     uint32_t err_code;
+#if !defined(LORA_OTA) || defined(LORA_OTA_BLE)
     if ( is_ota() )
     {
       err_code = dfu_transport_ble_close();
     }else
+#endif
     {
       err_code = dfu_transport_serial_close();
     }
@@ -330,10 +338,12 @@ uint32_t bootloader_dfu_start(bool ota, uint32_t timeout_ms, bool cancel_timeout
   err_code = dfu_init();
   VERIFY_SUCCESS(err_code);
 
+#if !defined(LORA_OTA) || defined(LORA_OTA_BLE)
   if ( ota )
   {
     err_code = dfu_transport_ble_update_start();
   }else
+#endif
   {
     // DFU mode with timeout can be
     // - Forced startup DFU for nRF52832 or

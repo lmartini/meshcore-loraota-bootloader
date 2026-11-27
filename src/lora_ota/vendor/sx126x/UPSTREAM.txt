@@ -1,0 +1,3 @@
+https://github.com/Lora-net/sx126x_driver.git
+Commit: a10c5dfdf89788c6ac805e9fe98889de44175aa2
+Vendored files are unmodified.

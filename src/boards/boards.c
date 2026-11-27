@@ -44,7 +44,11 @@ void neopixel_teardown(void);
 // IMPLEMENTATION
 //--------------------------------------------------------------------+
 
-static uint32_t _systick_count = 0;
+static volatile uint32_t _systick_count = 0;
+#ifdef LORA_OTA
+uint32_t lota_millis(void) { return _systick_count; }
+#endif
+
 void SysTick_Handler(void) {
   _systick_count++;
   led_tick();
@@ -67,6 +71,11 @@ bool button_pressed(uint32_t pin) {
 void __attribute__((weak)) board_init2(void) {}
 
 void board_init(void) {
+#if defined(LORA_OTA) && (LOTA_BOARD_ID == 4631 || LOTA_BOARD_ID == 3401)
+  // Keep the WisBlock rail / PoE hold powered throughout boot and handoff.
+  nrf_gpio_pin_set(34);
+  nrf_gpio_cfg_output(34);
+#endif
   // stop LF clock just in case we jump from application without reset
   NRF_CLOCK->TASKS_LFCLKSTOP = 1UL;
 
@@ -168,6 +177,9 @@ void board_teardown(void) {
   // make sure all pins are back in reset state
   // NUMBER_OF_PINS is defined in nrf_gpio.h
   for (int i = 0; i < NUMBER_OF_PINS; ++i) {
+#if defined(LORA_OTA) && (LOTA_BOARD_ID == 4631 || LOTA_BOARD_ID == 3401)
+    if (i == 34) continue;
+#endif
     nrf_gpio_cfg_default(i);
   }
 

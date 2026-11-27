@@ -61,6 +61,9 @@
 #include "nrf_error.h"
 
 #include "boards.h"
+#ifdef LORA_OTA
+#include "lora_ota/boot.h"
+#endif
 
 #include "pstorage_platform.h"
 #include "nrf_mbr.h"
@@ -147,7 +150,9 @@ bool is_ota(void) {
 }
 
 static void check_dfu_mode(void);
+#if !defined(LORA_OTA) || defined(LORA_OTA_BLE)
 static uint32_t ble_stack_init(void);
+#endif
 
 // The SoftDevice must only be initialized if a chip reset has occurred.
 // Soft reset (jump ) from application must not reinitialize the SoftDevice.
@@ -161,6 +166,13 @@ static void mbr_init_sd(void) {
 //
 //--------------------------------------------------------------------+
 int main(void) {
+#if defined(LORA_OTA) && !defined(LORA_OTA_BLE)
+  // Legacy BLE app-jump may leave the SoftDevice running. Reset cleanly to USB.
+  if (NRF_POWER->GPREGRET == DFU_MAGIC_OTA_APPJUM) {
+    NRF_POWER->GPREGRET = DFU_MAGIC_UF2_RESET;
+    NVIC_SystemReset();
+  }
+#endif
   // Populate Boot Address and MBR Param into MBR if not already
   // MBR_BOOTLOADER_ADDR/MBR_PARAM_PAGE_ADDR are used if available, else UICR registers are used
   // Note: skip it for now since this will prevent us to change the size of bootloader in the future
@@ -189,6 +201,9 @@ int main(void) {
   // Return when DFU process is complete (or not entered at all)
   check_dfu_mode();
 
+#ifdef LORA_OTA
+  bool const may_boot = bootloader_app_is_valid() && lota_prepare_app();
+#endif
   // Reset peripherals
   board_teardown();
 
@@ -199,7 +214,11 @@ int main(void) {
    * - sd_softdevice_vector_table_base_set(APP_ADDR)
    * - jump to App reset
    */
-  if (bootloader_app_is_valid() && !bootloader_dfu_sd_in_progress()) {
+  if (bootloader_app_is_valid() && !bootloader_dfu_sd_in_progress()
+#ifdef LORA_OTA
+      && may_boot
+#endif
+  ) {
     PRINTF("App is valid\r\n");
     if (is_sd_existed()) {
       // MBR forward IRQ to SD (if not already)
@@ -220,6 +239,64 @@ int main(void) {
   NVIC_SystemReset();
 }
 
+#ifdef LORA_OTA
+static void check_dfu_mode(void) {
+  uint32_t const magic = NRF_POWER->GPREGRET;
+  bool const pin_reset = (NRF_POWER->RESETREAS & POWER_RESETREAS_RESETPIN_Msk) != 0;
+  bool const double_reset = (*dbl_reset_mem == DFU_DBL_RESET_MAGIC) && pin_reset;
+  bool const serial_only = magic == DFU_MAGIC_SERIAL_ONLY_RESET;
+  bool const button = button_pressed(BUTTON_DFU);
+  bool const usb = double_reset || button || serial_only || magic == DFU_MAGIC_UF2_RESET;
+  bool const valid_app = bootloader_app_is_valid();
+  bool const healthy = valid_app && lota_may_boot();
+#ifdef LORA_OTA_BLE
+  bool const ble_requested = magic == DFU_MAGIC_OTA_APPJUM || magic == DFU_MAGIC_OTA_RESET;
+  _sd_inited = magic == DFU_MAGIC_OTA_APPJUM;
+#else
+  bool const ble_requested = false;
+#endif
+  lota_request_t request;
+  bool have_request = false;
+  if (magic == LOTA_REQUEST_MAGIC) have_request = lota_load_request(true, &request);
+  if (!have_request && !healthy && !ble_requested) have_request = lota_load_request(false, &request);
+  if (ble_requested || usb || magic == LOTA_REQUEST_MAGIC || magic == DFU_MAGIC_OTA_RESET || magic == DFU_MAGIC_SKIP)
+    NRF_POWER->GPREGRET = 0;
+  _ota_dfu = false;
+  // Always offer physical double-reset recovery, even with a failed image.
+  if (!usb && pin_reset && magic != DFU_MAGIC_SKIP && !have_request) {
+    *dbl_reset_mem = DFU_DBL_RESET_MAGIC;
+    NRFX_DELAY_MS(DFU_DBL_RESET_DELAY);
+  } else if (!usb && pin_reset && magic != LOTA_REQUEST_MAGIC) {
+    *dbl_reset_mem = DFU_DBL_RESET_MAGIC;
+    NRFX_DELAY_MS(DFU_DBL_RESET_DELAY);
+  }
+  *dbl_reset_mem = 0;
+  if (!usb && !ble_requested && have_request) {
+    if (!lota_run(&request, healthy)) return;
+    // Radio fault after starting an overwrite: remain in USB recovery.
+  } else if (!usb && !ble_requested && healthy && magic != DFU_MAGIC_OTA_RESET) {
+    return;
+  }
+#ifdef LORA_OTA_BLE
+  // Explicit USB recovery wins. Otherwise BLE is available for migration when
+  // there is no bootable application and no retained LoRa transfer to resume.
+  if (!usb && (ble_requested || !healthy)) {
+    _ota_dfu = true;
+    led_state(STATE_BLE_DISCONNECTED);
+    if (!_sd_inited) mbr_init_sd();
+    _sd_inited = true;
+    ble_stack_init();
+    bootloader_dfu_start(true, 0, false);
+    sd_softdevice_disable();
+    return;
+  }
+#endif
+  led_state(STATE_USB_UNMOUNTED);
+  usb_init(serial_only);
+  bootloader_dfu_start(false, healthy && !double_reset && !button && !have_request ? 3000 : 0, true);
+  usb_teardown();
+}
+#else
 static void check_dfu_mode(void) {
   uint32_t const gpregret = NRF_POWER->GPREGRET;
 
@@ -324,6 +401,9 @@ static void check_dfu_mode(void) {
   }
 }
 
+#endif /* original non-LoRa mode selector */
+
+#if !defined(LORA_OTA) || defined(LORA_OTA_BLE)
 // Initializes the SotdDevice by following SD specs section
 // "Master Boot Record and SoftDevice initializaton procedure"
 static uint32_t ble_stack_init(void) {
@@ -386,6 +466,8 @@ static uint32_t ble_stack_init(void) {
   return NRF_SUCCESS;
 }
 
+#endif /* !LORA_OTA */
+
 //--------------------------------------------------------------------+
 // Error Handler
 //--------------------------------------------------------------------+
@@ -403,6 +485,7 @@ void assert_nrf_callback(uint16_t line_num, uint8_t const* p_file_name) {
 /* SoftDevice Event handler
  *------------------------------------------------------------------*/
 
+#if !defined(LORA_OTA) || defined(LORA_OTA_BLE)
 // Process BLE event from SD
 uint32_t proc_ble(void) {
   __ALIGN(4) uint8_t ev_buf[BLE_EVT_LEN_MAX(BLEGATT_ATT_MTU_MAX)];
@@ -475,6 +558,8 @@ void SD_EVT_IRQHandler(void) {
   // Use App Scheduler to defer handling code in non-isr context
   app_sched_event_put(NULL, 0, proc_sd_task);
 }
+
+#endif /* !LORA_OTA */
 
 //--------------------------------------------------------------------+
 // RTT printf retarget for Debug

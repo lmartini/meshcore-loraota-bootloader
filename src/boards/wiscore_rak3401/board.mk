@@ -1,2 +1,7 @@
 MCU_SUB_VARIANT = nrf52840
 CFLAGS += -DDEVICE_NAME='"3401_DFU"'
+# Direct LoRa OTA; set LORA_OTA_BLE=1 to retain BLE DFU alongside USB.
+LORA_OTA ?= 1
+ifeq ($(LORA_OTA),1)
+CFLAGS += -DLORA_OTA -DLOTA_BOARD_ID=3401
+endif

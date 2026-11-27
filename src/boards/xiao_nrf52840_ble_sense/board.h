@@ -43,7 +43,12 @@
 #define BUTTONS_NUMBER        2
 #define BUTTON_1              _PINNUM(0, 18)
 // Button 2 is defined as D1 from expansion board.
+#ifdef LORA_OTA
+// D1 is the SX1262 DIO1 output, not an expansion-board button.
+#define BUTTON_2              BUTTON_1
+#else
 #define BUTTON_2              _PINNUM(0, 3)
+#endif
 #define BUTTON_PULL           NRF_GPIO_PIN_PULLUP
 
 //--------------------------------------------------------------------+

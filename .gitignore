@@ -72,3 +72,8 @@ venv/
 lib/python3.13/
 lib64
 pyvenv.cfg
+
+# Local Python tools and test cache
+.venv*/
+__pycache__/
+*.pyc
