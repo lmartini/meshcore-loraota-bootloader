@@ -36,7 +36,7 @@ if args.board is not None:
     expected_start = 0x27000 if args.board == 52840 else 0x26000
     assert caps[2:7] == (args.board, expected_start, 0xD4000, 0x2003FF80, 0xFF080), 'Board/layout mismatch'
 link_map = Path(str(args.elf) + '.map').read_text()
-for obj in ('/src/usb/usb.o', '/tusb.o'):
+for obj in ('/usb.o', '/tusb.o'):
     assert obj in link_map, 'Missing USB linker input: ' + obj
 assert ('/dfu_transport_ble.o' in link_map) == args.ble, 'Unexpected BLE DFU linker inputs'
 print('PASS:', args.elf.name, 'strong SVC fallback, correct vector, USB input present, BLE DFU input ' + ('present' if args.ble else 'absent'))
