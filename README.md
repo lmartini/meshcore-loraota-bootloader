@@ -15,13 +15,13 @@ ESP32 MeshCore devices use a different update implementation; these bootloaders 
 | RAK3401 | wiscore_rak3401 | S140 6.1.1 | 0x26000 |
 | RAK4631 | wiscore_rak4631_board | S140 6.1.1 | 0x26000 |
 | XIAO nRF52840 with supported SX1262 wiring | xiao_nrf52840_ble_sense | S140 7.3.0 | 0x27000 |
-| SenseCAP Solar (optional) | seeed_sensecap_solar | S140 7.3.0 | 0x27000 |
+| SenseCAP Solar | seeed_sensecap_solar | S140 7.3.0 | 0x27000 |
+| ProMicro nRF52840 + E22-900M33S | promicro_e22_900m33s | S140 6.1.1 | 0x26000 |
 
-The first three boards form the default release. Solar support is retained from
-Luca's XIAO tree; explicitly add it to BOARDS to build it. All use the LP-1.6
+All five are selected by default. All use the LP-1.6
 receiver code, including its recovery timer changes. Board-specific radio pins
 and power control remain selected at compile time. The LoRa image board ID is
-3401, 4631 or 52840; XIAO and Solar share 52840, so their application binaries
+3401, 4631, 9033 (ProMicro E22) or 52840; XIAO and Solar share 52840, so their application binaries
 still need to be selected for the physical device.
 
 ## Build requirements
@@ -71,7 +71,7 @@ Default output:
 `../../firmware/bootloader-releases/bootloader-LP-1.6/`
 
 Override `INSTALL_DIR` or `RELEASE_DIR` if needed. The output directory must be
-outside the repository. A successful build contains nine firmware files, a
+outside the repository. A successful build contains 15 firmware files, a
 source/build manifest, checksums, and release notes. Each board is built with
 LORA_OTA=1, LORA_OTA_BLE=1 and DEBUG=0. ELF checks verify USB/BLE linker inputs, the capability footer and
 the SVC vector; the linker enforces the memory region sizes. ELF size reports
@@ -96,10 +96,10 @@ For a later firmware version, update the Makefile version default and the
 Release.mk BOOTLOADER_VERSION default together, commit, and choose a new tag.
 A release tag alone does not change the compiled version string.
 
-Optional four-board build:
+To build just the new ProMicro E22 port:
 
 ```
-make -f Release.mk release-build RELEASE_TAG=bootloader-LP-1.6-solar BOARDS="wiscore_rak3401 wiscore_rak4631_board xiao_nrf52840_ble_sense seeed_sensecap_solar"
+make -f Release.mk release-build RELEASE_TAG=bootloader-LP-1.6-promicro-e22 BOARDS=promicro_e22_900m33s
 ```
 
 ## Choosing an asset

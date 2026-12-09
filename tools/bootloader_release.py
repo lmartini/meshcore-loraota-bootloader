@@ -46,6 +46,7 @@ def check_tag(tag):
 
 
 BOARDS = {
+    'promicro_e22_900m33s': ('6.1.1', 0x26000),
     'wiscore_rak3401': ('6.1.1', 0x26000),
     'wiscore_rak4631_board': ('6.1.1', 0x26000),
     'xiao_nrf52840_ble_sense': ('7.3.0', 0x27000),
@@ -81,7 +82,7 @@ def build(args, destination):
             stem = f'{board}_bootloader-{args.version}'
             elf = folder / (stem + '.out')
             run(sys.executable, 'tests/lora_ota/test_svc_vector.py', elf, '--nm', args.cross + 'nm', '--ble',
-                '--board', str({'wiscore_rak3401': 3401, 'wiscore_rak4631_board': 4631}.get(board, 52840)))
+                '--board', str({'promicro_e22_900m33s': 9033, 'wiscore_rak3401': 3401, 'wiscore_rak4631_board': 4631}.get(board, 52840)))
             sizes[board] = run(args.cross + 'size', elf, capture=True).strip()
             outputs = [(f'{stem}_s140_{sd}.zip', 'bootloader-and-softdevice-dfu'),
                        (f'{stem}_s140_{sd}.hex', 'bootloader-and-softdevice-hex'),
@@ -107,7 +108,7 @@ def build(args, destination):
                  'HEX: bootloader + SoftDevice for wired programming/recovery; no MeshCore application included.',
                  'update-*_nosd.uf2: bootloader self-update only; requires compatible existing UF2 bootloader and SoftDevice.',
                  'Do not send these bootloader assets through the application LoRa OTA sender.',
-                 'RAK: S140 6.1.1 / application 0x26000. XIAO/Solar: S140 7.3.0 / application 0x27000.',
+                 'RAK/ProMicro E22: S140 6.1.1 / application 0x26000. XIAO/Solar: S140 7.3.0 / application 0x27000.',
                  'Use the correct board image and matching application layout. See README.md.', '',
                  '| Board | Asset |', '| --- | --- |']
         notes += [f"| `{a['board']}` | `{a['file']}` |" for a in artifacts]

@@ -24,7 +24,7 @@ def app_start(board: int) -> int:
 
 def validate_image(image: bytes, board: int) -> dict:
     start = app_start(board)
-    if board not in (3401, 4631, 52840) or not CHUNK <= len(image) <= APP_END - start:
+    if board not in (3401, 4631, 52840, 9033) or not CHUNK <= len(image) <= APP_END - start:
         raise ValueError("Unsupported board or image size; use the application firmware.bin")
     sp, pc = struct.unpack_from("<II", image)
     if not (0x20006000 < sp <= MAILBOX and sp % 8 == 0 and pc & 1 and
@@ -103,7 +103,7 @@ def send_image(image: bytes, board: int, key: bytes, exchange, *, transfer=None,
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Validate an application binary for direct LoRa OTA")
     parser.add_argument("firmware", type=Path)
-    parser.add_argument("--board", type=int, choices=(3401, 4631, 52840), required=True)
+    parser.add_argument("--board", type=int, choices=(3401, 4631, 52840, 9033), required=True)
     args = parser.parse_args()
     try:
         print(json.dumps(validate_image(args.firmware.read_bytes(), args.board), indent=2))

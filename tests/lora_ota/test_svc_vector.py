@@ -10,7 +10,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('elf', type=Path)
 parser.add_argument('--nm', default='arm-none-eabi-nm')
 parser.add_argument('--ble', action='store_true', help='Require BLE DFU in USB/BLE/LoRa builds')
-parser.add_argument('--board', type=int, choices=(3401, 4631, 52840))
+parser.add_argument('--board', type=int, choices=(3401, 4631, 52840, 9033))
 args = parser.parse_args()
 image = IntelHex(str(args.elf.with_suffix('.hex')))
 symbols = {}

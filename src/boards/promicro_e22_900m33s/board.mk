@@ -1,0 +1,11 @@
+MCU_SUB_VARIANT = nrf52840
+SD_VERSION = 6.1.1
+CFLAGS += -DDEVICE_NAME='"PROM_E22_DFU"'
+LORA_OTA ?= 1
+LORA_OTA_BLE ?= 1
+ifeq ($(LORA_OTA),1)
+CFLAGS += -DLORA_OTA -DLOTA_BOARD_ID=9033
+ifneq ($(SD_VERSION),6.1.1)
+$(error ProMicro E22 OTA requires S140 6.1.1)
+endif
+endif

@@ -29,6 +29,18 @@ static bool use_fsk=false;
 #define PIN_BUSY 9
 #define PIN_DIO1 10
 #define PIN_ENABLE 21
+#elif LOTA_BOARD_ID == 9033
+// Raw Nordic GPIOs from MeshCore variants/promicro/variant.cpp.
+#define PIN_SCK 43
+#define PIN_MISO 2
+#define PIN_MOSI 47
+#define PIN_CS 45
+#define PIN_RESET 9
+#define PIN_BUSY 29
+#define PIN_DIO1 10
+#define PIN_ENABLE 13
+#define PIN_RXEN 17  // module TXEN wired to SX1262 DIO2
+#define LOTA_CHIP_DRIVE_DBM 8  // external E22 PA; never use bare SX1262 +22
 #elif LOTA_BOARD_ID == 52840
 // Raw Nordic GPIO numbers, not Arduino D-pin indices.
 #define PIN_SCK 45     // D8, P1.13
@@ -41,6 +53,10 @@ static bool use_fsk=false;
 #define PIN_RXEN 5     // D5, P0.05; low for TX, high for RX
 #else
 #error Unsupported LoRa OTA board
+#endif
+
+#ifndef LOTA_CHIP_DRIVE_DBM
+#define LOTA_CHIP_DRIVE_DBM 22
 #endif
 
 /* WB_IO2: keep the WisBlock peripheral rail up, including RAK13302's PA
@@ -135,7 +151,7 @@ bool lota_radio_init(uint32_t frequency) {
     CHECK(sx126x_set_pa_cfg(NULL, &pa));
     CHECK(sx126x_cfg_tx_clamp(NULL));
     CHECK(sx126x_set_ocp_value(NULL, 56)); /* 140 mA, same as MeshCore targets */
-    CHECK(sx126x_set_tx_params(NULL, 22, SX126X_RAMP_200_US));
+    CHECK(sx126x_set_tx_params(NULL, LOTA_CHIP_DRIVE_DBM, SX126X_RAMP_200_US));
     if(!lota_radio_config(7,5,1))return false;
     CHECK(sx126x_set_lora_sync_word(NULL, 0x12)); /* SX126x register value 0x1424 */
     CHECK(sx126x_set_buffer_base_address(NULL, 0, 0));
