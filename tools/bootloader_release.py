@@ -47,6 +47,7 @@ def check_tag(tag):
 
 BOARDS = {
     'promicro_e22_900m33s': ('6.1.1', 0x26000),
+    'nice_nano_e22_900m33s': ('6.1.1', 0x26000),
     'wiscore_rak3401': ('6.1.1', 0x26000),
     'wiscore_rak4631_board': ('6.1.1', 0x26000),
     'xiao_nrf52840_ble_sense': ('7.3.0', 0x27000),
@@ -82,7 +83,7 @@ def build(args, destination):
             stem = f'{board}_bootloader-{args.version}'
             elf = folder / (stem + '.out')
             run(sys.executable, 'tests/lora_ota/test_svc_vector.py', elf, '--nm', args.cross + 'nm', '--ble',
-                '--board', str({'promicro_e22_900m33s': 9033, 'wiscore_rak3401': 3401, 'wiscore_rak4631_board': 4631}.get(board, 52840)))
+                '--board', str({'nice_nano_e22_900m33s': 9033, 'promicro_e22_900m33s': 9033, 'wiscore_rak3401': 3401, 'wiscore_rak4631_board': 4631}.get(board, 52840)))
             sizes[board] = run(args.cross + 'size', elf, capture=True).strip()
             outputs = [(f'{stem}_s140_{sd}.zip', 'bootloader-and-softdevice-dfu'),
                        (f'{stem}_s140_{sd}.hex', 'bootloader-and-softdevice-hex'),
